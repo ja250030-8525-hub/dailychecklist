@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>お出かけチェック</title>
+<style>
+body{margin:0;background:#f4f6f2;color:#193d38;font:16px system-ui,sans-serif}
+main{max-width:440px;margin:8vh auto;padding:0 18px}
+h1{font-size:25px;letter-spacing:.04em}
+header{background:#165a50;color:white;border-radius:22px;padding:22px;margin-bottom:20px}
+input[type=date]{font:inherit;color:#183e37;border:0;border-radius:9px;padding:8px;background:white;max-width:90%}
+p,label{display:flex;align-items:center;justify-content:space-between}
+p{margin:22px 0 10px}b{font-size:21px}
+section{height:7px;background:#ffffff35;border-radius:8px;overflow:hidden}
+div{height:100%;background:#bcf098;transition:width .2s}
+label{cursor:pointer;background:white;padding:20px 16px;border:1px solid #dde5de;border-radius:17px;margin:12px 0;gap:15px;font-size:18px;font-weight:600}
+label:has(:checked){background:#e5f3e7;border-color:#98c6ae}
+svg{width:25px;height:25px;padding:10px;background:#edf3ef;border-radius:14px;fill:none;stroke:#23665a;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+input[type=checkbox]{margin:0 0 0 auto;width:27px;height:27px;accent-color:#16705b;cursor:pointer}
+footer{text-align:center;font-size:13px;color:#536c65;margin-top:22px}
+time{display:block;color:#366459;font:13px/1.6 system-ui;margin-top:3px}
+time:empty{display:none}
+@media(max-width:370px){label{gap:8px;padding:14px 8px}svg{padding:6px}}
+form{display:flex;gap:8px;margin-top:18px}
+#item,button{font:inherit;padding:12px;border:1px solid #98c6ae;border-radius:12px}
+#item{flex:1;min-width:0}
+button{background:#165a50;color:white;cursor:pointer}
+strong{overflow-wrap:anywhere;min-width:0}
+svg,input[type=checkbox]{flex-shrink:0}
+</style>
+<main>
+<h1>お出かけチェック</h1>
+<header><input type="date" aria-label="記録日">
+<p aria-live="polite"><span></span><b></b></p><section><div></div></section></header>
+<label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3"/></svg><strong>鍵の施錠<time></time></strong><input type="checkbox"></label>
+<label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v17H4zM12 3v17M2 21h20M7 10l2-2M15 15l2-2"/></svg><strong>窓の施錠<time></time></strong><input type="checkbox"></label>
+<label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-8a7 7 0 1 1 14 0c0 4-4 4-4 8zM10 21h4"/></svg><strong>部屋の消灯<time></time></strong><input type="checkbox"></label>
+<form><input id="item" aria-label="新しい項目名" placeholder="例：ガスの元栓" maxlength="60" required><button>＋ 追加</button></form>
+<footer role="status">記録はこのブラウザに自動保存されます</footer>
+</main>
+<script>
+const date=document.querySelector('input'), boxes=[...document.querySelectorAll('[type=checkbox]')], cache={}
+function today(){
+ const d=new Date()
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+}
+let day=today()
+let records=[]
+function update(){
+ boxes.forEach((box,i)=>{
+   const value=records[i]
+   const time=box.parentElement.querySelector('time')
+   box.checked=!!value
+   time.textContent=value===true?'日時未記録':value||''
+ })
+ const n=boxes.filter(x=>x.checked).length
+ document.querySelector('span').textContent=n===boxes.length?'すべて確認済み':(date.value===day?'今日の確認':'確認状況')
+ document.querySelector('b').textContent=n+' / '+boxes.length
+ document.querySelector('div').style.width=n/boxes.length*100+'%'
+}
+function warn(){document.querySelector('footer').textContent='保存できないため、記録はこの画面を閉じるまで有効です'}
+function key(){return 'home-check:'+date.value}
+function read(){
+ if(!date.value||date.value>day)date.value=day
+ let data=cache[key()]
+ try{data=data||JSON.parse(localStorage.getItem(key()))}catch{warn()}
+ records=boxes.map((_,i)=>data?.[i]||null)
+ update()
+}
+date.max=date.value=day
+date.onchange=read
+function bind(box,i){
+ box.onchange=()=>{
+ if(!date.value||date.value>day)return read()
+ const now=new Date()
+ const stamp=now.getFullYear()+'/'+[now.getMonth()+1,now.getDate()].map(n=>String(n).padStart(2,'0')).join('/')+' '+now.toTimeString().slice(0,8)
+ records[i]=box.checked?stamp:null
+ cache[key()]=records.slice()
+ try{localStorage.setItem(key(),JSON.stringify(cache[key()]))}catch{warn()}
+ update()
+}
+}
+boxes.forEach(bind)
+const form=document.querySelector('form')
+const item=document.querySelector('#item')
+const namesKey='home-check:custom-items'
+const extra=[]
+const names=new Set(boxes.map(box=>box.parentElement.querySelector('strong').textContent.trim()))
+function appendItem(name){
+ const row=document.querySelector('label').cloneNode(true)
+ row.querySelector('path').setAttribute('d','M5 3h14v18H5zM8 12l3 3 5-6')
+ row.querySelector('strong').replaceChildren(name,document.createElement('time'))
+ const box=row.querySelector('input')
+ box.checked=false
+ form.before(row)
+ bind(box,boxes.length)
+ boxes.push(box)
+ names.add(name)
+ extra.push(name)
+}
+try{
+ const saved=JSON.parse(localStorage.getItem(namesKey)||'[]')
+ saved.forEach(appendItem)
+}catch{warn()}
+item.oninput=()=>item.setCustomValidity('')
+form.onsubmit=event=>{
+ event.preventDefault()
+ const name=item.value.trim()
+ if(!name||names.has(name)){
+   item.setCustomValidity(name?'同じ項目がすでにあります':'項目名を入力してください')
+   item.reportValidity()
+   return
+ }
+ appendItem(name)
+ try{localStorage.setItem(namesKey,JSON.stringify(extra))}catch{warn()}
+ item.value=''
+ read()
+ item.focus()
+}
+function rollover(){
+ const now=today()
+ if(now===day)return
+ if(date.value===day)date.value=now
+ day=date.max=now
+ read()
+}
+setInterval(rollover,1000)
+document.addEventListener('visibilitychange',rollover)
+read()
+</script></html>
